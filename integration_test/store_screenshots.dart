@@ -4,6 +4,7 @@ import 'package:animal_dash/purchases.dart';
 import 'package:animal_dash/progress.dart';
 import 'package:flame/game.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/material.dart';
 import 'package:integration_test/integration_test.dart';
 
 void main() {
@@ -39,6 +40,37 @@ void main() {
     expect(find.text('購入を復元'), findsOneWidget);
     await tester.tap(find.text('閉じる'));
     await tester.pump(const Duration(milliseconds: 350));
+
+    await tester.ensureVisible(find.text('吊り橋の遠征'));
+    await tester.tap(find.text('吊り橋の遠征'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('短い橋'));
+    Future<void> until(bool Function() condition) async {
+      final deadline = DateTime.now().add(const Duration(minutes: 2));
+      while (!condition()) {
+        if (DateTime.now().isAfter(deadline)) fail('Bridge capture timed out');
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        await tester.pump();
+      }
+    }
+
+    double progress() {
+      final bar = find.byType(LinearProgressIndicator);
+      if (bar.evaluate().isEmpty) return 0;
+      return tester.widget<LinearProgressIndicator>(bar).value ?? 0;
+    }
+
+    // Record the same bridge on both legs, starting with the initial wallet.
+    await until(() => progress() >= .43);
+    await binding.takeScreenshot('${device}_06_bridge_day');
+    await until(() => find.text('夜の橋を渡る').evaluate().isNotEmpty);
+    await tester.tap(find.text('夜の橋を渡る'));
+    await until(() => progress() >= .545);
+    await binding.takeScreenshot('${device}_07_bridge_night');
+    await until(() => find.text('川に落ちた！').evaluate().isNotEmpty);
+    expect(game.progress.wallet, 0);
+    await tester.tap(find.text('タイトルへ'));
+    await tester.pump(const Duration(milliseconds: 400));
 
     // Test harness only: represent coins earned in earlier runs. The release
     // entry point grants no coins and the initial title above must show zero.
