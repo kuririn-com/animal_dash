@@ -73,6 +73,7 @@ class GameProgress extends ChangeNotifier {
   SharedPreferences? _prefs;
   bool ready = false;
   int wallet = 0;
+  bool longBridgeUnlocked = false;
   RunnerKind runner = RunnerKind.human;
   Outfit outfit = Outfit.red;
   final Map<Supply, int> _inventory = {};
@@ -91,6 +92,7 @@ class GameProgress extends ChangeNotifier {
     if (raw != null) {
       try {
         final data = jsonDecode(raw) as Map<String, dynamic>;
+        longBridgeUnlocked = data['longBridgeUnlocked'] == true;
         wallet = ((data['wallet'] as num?)?.toInt() ?? 0).clamp(0, 1000000000);
         for (final item in Supply.values) {
           final value = (data['items'] as Map?)?[item.name];
@@ -127,6 +129,7 @@ class GameProgress extends ChangeNotifier {
   Future<void> _changed() {
     final snapshot = jsonEncode({
       'wallet': wallet,
+      'longBridgeUnlocked': longBridgeUnlocked,
       'items': {for (final item in Supply.values) item.name: count(item)},
       'runners': _runners.map((v) => v.name).toList(),
       'outfits': _outfits.map((v) => v.name).toList(),
@@ -145,6 +148,13 @@ class GameProgress extends ChangeNotifier {
       }
       notifyListeners();
     });
+  }
+
+  Future<void> bankExpedition(int amount) async {
+    if (!ready || amount < 0) return;
+    wallet += amount;
+    longBridgeUnlocked = true;
+    await _changed();
   }
 
   Future<void> collect(int amount) async {

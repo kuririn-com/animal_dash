@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 
 import 'package:flutter/services.dart';
 import 'ads.dart';
+import 'expedition.dart';
 import 'game_canvas.dart';
 import 'purchases.dart';
 import 'privacy.dart';
@@ -784,6 +786,16 @@ class TitleOverlay extends StatelessWidget {
                     child: const Text('キャラ・着せ替え'),
                   ),
                 ],
+              ),
+              FilledButton.tonalIcon(
+                icon: const Icon(Icons.landscape_outlined),
+                label: const Text('吊り橋の遠征'),
+                onPressed: game.bootReady && game.progress.ready ? () {
+                  game.player.applyAppearance();
+                  game.processLifecycleEvents();
+                  Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) =>
+                    ExpeditionPage(progress: game.progress, captureRunner: game.player.captureExpeditionPoses)));
+                } : null,
               ),
               if (game.progress.saveError != null)
                 Text(
@@ -1905,6 +1917,28 @@ class Player extends PositionComponent
   double invincibleTimer = 0;
   double shieldGrace = 0;
   late PositionComponent animalFeatures;
+
+  List<ui.Picture> captureExpeditionPoses() {
+    final limbs = [leftLeg, rightLeg, leftArm, rightArm];
+    final original = [for (final limb in limbs) limb.angle];
+    final poses = <ui.Picture>[];
+    try {
+      for (var i = 0; i <= 8; i++) {
+        final swing = sin(2 * pi * i / 8);
+        leftLeg.angle = i == 8 ? -.4 : swing * .7;
+        rightLeg.angle = -leftLeg.angle;
+        leftArm.angle = i == 8 ? 2 : -swing * .8;
+        rightArm.angle = -leftArm.angle;
+        final recorder = ui.PictureRecorder();
+        final canvas = Canvas(recorder)..translate(-position.x - 20, -position.y - 84);
+        renderTree(canvas);
+        poses.add(recorder.endRecording());
+      }
+      return poses;
+    } finally {
+      for (var i = 0; i < limbs.length; i++) { limbs[i].angle = original[i]; }
+    }
+  }
 
   void grantShieldGrace() {
     shieldGrace = 0.8;
